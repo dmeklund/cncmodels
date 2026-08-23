@@ -11,7 +11,7 @@ import numpy as np
 import trimesh
 
 import frame_config as cfg
-from layout import build_relief
+from relief import build_relief
 
 
 def _make_grid():
@@ -158,6 +158,7 @@ def _boundary_walls(cell_ok, top_idx, bot_idx, nx, ny):
 
 def main():
     print("Building railroad frame relief...")
+    print(f"  Design:  {cfg.DESIGN}")
     print(f"  Outer:   {cfg.OUTER_W}\" x {cfg.OUTER_H}\"")
     print(f"  Opening: {cfg.OPENING_W}\" x {cfg.OPENING_H}\"")
     print(f"  Face band: {cfg.FACE_WIDTH}\"  Stock: {cfg.STOCK_THICKNESS}\"")

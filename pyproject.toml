@@ -1,0 +1,18 @@
+[project]
+name = "cncmodels"
+version = "0.1.0"
+description = "Parametric railroad-themed relief carving for an 8x10 picture frame, output as a watertight STL for 3-axis routing"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=1.26",
+    "trimesh>=4.0",
+    "pillow>=10.0",
+    # trimesh extras used by decimate.py:
+    "fast-simplification>=0.1.7",  # mesh.simplify_quadric_decimation
+    "rtree>=1.0",                  # mesh.nearest.on_surface
+    "scipy>=1.11",                 # mesh.nearest.on_surface
+]
+
+[tool.uv]
+package = false

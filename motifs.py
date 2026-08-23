@@ -40,7 +40,9 @@ def _dome(dist, radius, height):
     surface with no vertical walls, which is what makes a relief read as carved
     rather than stamped.
     """
-    r = np.clip(dist / max(radius, 1e-9), 0.0, 1.0)
+    # np.maximum, not max: swept shapes (a conifer, a conical roof) vary their
+    # radius across the grid and pass an array here.
+    r = np.clip(dist / np.maximum(radius, 1e-9), 0.0, 1.0)
     return height * np.sqrt(np.clip(1.0 - r * r, 0.0, 1.0))
 
 
@@ -65,12 +67,15 @@ def rounded_bar(X, Y, p0, p1, width, height, flat_top=False):
 
 def rounded_box(X, Y, cx, cy, w, h, height, corner=0.03, flat_top=True):
     """Axis-aligned rounded rectangle centered at (cx, cy)."""
-    # Distance to the rectangle's inner "core", then round it off.
+    # Distance to the rectangle's inner "core", then round it off. The final
+    # `- corner` is what puts the zero crossing on the requested w x h
+    # boundary; without it the shape comes out 2*corner too small in each
+    # direction and every stated dimension quietly lies.
     dx = np.abs(X - cx) - (w * 0.5 - corner)
     dy = np.abs(Y - cy) - (h * 0.5 - corner)
     outside = np.hypot(np.maximum(dx, 0.0), np.maximum(dy, 0.0))
     inside = np.minimum(np.maximum(dx, dy), 0.0)
-    sdf = outside + inside          # negative inside the shape
+    sdf = outside + inside - corner   # negative inside the shape
     depth = np.clip(-sdf, 0.0, corner)
     if flat_top:
         t = depth / max(corner, 1e-9)

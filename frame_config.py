@@ -6,15 +6,24 @@ downward from the face, so relief heights are measured down from the face.
 """
 
 # ---------------------------------------------------------------------------
-# Overall frame
+# Which relief design to build. Both read the dimensions below.
+#   "loop"   - original: one continuous track border with a 4-4-0 on the
+#              bottom rail and symbols in the corners.
+#   "panels" - eight independent scenes (four edges + four corners), each
+#              framed by a divider bead. See layout_panels.py.
 # ---------------------------------------------------------------------------
-OPENING_W = 8.0          # photo opening, X
-OPENING_H = 10.0         # photo opening, Y
+DESIGN = "panels"
+
+# ---------------------------------------------------------------------------
+# Overall frame. Landscape: the opening is wider than it is tall.
+# ---------------------------------------------------------------------------
+OPENING_W = 10.0         # photo opening, X
+OPENING_H = 8.0          # photo opening, Y
 FACE_WIDTH = 2.0         # width of the flat face band around the opening
 STOCK_THICKNESS = 0.75   # depth of the wood in Z
 
-OUTER_W = OPENING_W + 2 * FACE_WIDTH   # 12.0
-OUTER_H = OPENING_H + 2 * FACE_WIDTH   # 14.0
+OUTER_W = OPENING_W + 2 * FACE_WIDTH   # 14.0
+OUTER_H = OPENING_H + 2 * FACE_WIDTH   # 12.0
 
 # ---------------------------------------------------------------------------
 # Rabbet: the step cut into the BACK of the frame that the glass/photo/backer
@@ -48,4 +57,24 @@ SAMPLE_PITCH = 0.010
 # Smallest feature we allow, matched to a 1/16" ball nose cutter.
 MIN_FEATURE = 0.0625
 
-OUTPUT_STL = "railroad_frame.stl"
+# ---------------------------------------------------------------------------
+# Panel design ("panels"): the band is cut into eight scenes by straight
+# divider lines dropped at the corners of the opening. Each corner zone is a
+# FACE_WIDTH square; the edge zones are what is left between them.
+# ---------------------------------------------------------------------------
+DIVIDER_W = 0.11         # width of the raised bead between adjacent zones
+DIVIDER_H = 0.185        # its height above the relief floor - the tallest
+                         # thing in the carving, so it frames every scene
+PANEL_PAD = 0.09         # extra clearance from a divider to the scene inside
+
+# Depth layers for the scenes, as heights above the relief floor. Keeping
+# background/midground/foreground on fixed steps is what gives the panels a
+# consistent sense of depth instead of every motif fighting for the top.
+# They are spread wide deliberately: neighbouring planes closer than about
+# 0.04" apart stop reading as separate depths once the wood is finished.
+LAYER_BG = 0.045         # distant hills, sky-side masses
+LAYER_MID = 0.095        # ground planes, embankments, water
+LAYER_FG = 0.150         # track, structures, the subject of each scene
+LAYER_TOP = 0.178        # highlights: rails, roof peaks, signal blades
+
+OUTPUT_STL = f"railroad_frame_{DESIGN}.stl"
