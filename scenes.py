@@ -287,66 +287,56 @@ def bridge(c, hu, hv):
 
 
 # ---------------------------------------------------------------------------
-# BOTTOM panel: track curving through rolling country
+# BOTTOM panel: plan view of track winding through a hilly valley
 # ---------------------------------------------------------------------------
 
 def landscape_h(c, hu, hv):
-    # Three ranges on three planes. Two would read as "hills and ground"; the
-    # third is what turns it into distance.
-    hills(c, -hu, hu, -hv, [(0.2, 3.2, 0.78), (-3.3, 2.8, 0.64),
-                            (3.6, 2.6, 0.58)],
-          cfg.LAYER_BG * 0.95, soften=0.15)
-    hills(c, -hu, hu, -hv, [(-2.2, 2.4, 0.44), (2.6, 2.2, 0.40),
-                            (0.1, 1.6, 0.30)],
-          cfg.LAYER_BG * 1.75, soften=0.13)
-
-    def ground_top(U):
-        return 0.08 + 0.10 * np.sin(U * 0.85) + 0.045 * np.sin(U * 2.3 + 1.1)
-
-    terrain(c, -hu, hu, -hv, ground_top, cfg.LAYER_MID * 1.15, soften=0.10,
-            swell=0.11, swell_period=4.1, phase=0.5)
-
-    # --- The track: one long S sweeping toward the viewer and back. The
-    #     swing is bounded by the near-end tie length, or the sleepers hang
-    #     off the bottom of the panel at the low point of the S.
+    # Everything in this panel is a plan view. The track centerline is also
+    # the valley centerline; higher land is expressed by nested relief bands
+    # beside it, never by a silhouette or horizon behind it.
     uu = np.linspace(-hu, hu, 400)
-    vv = -0.22 + 0.25 * np.sin(uu * 0.78 + 0.40)
+    vv = 0.17 * np.sin(uu * 0.72 + 0.40)
     path = np.stack([uu, vv], axis=1)
 
-    # Everything about the track shrinks as it climbs the panel - "farther".
-    def near(v):
-        return np.clip((0.02 - v) / 0.62, 0.0, 1.0)
+    def valley_center(U):
+        return 0.17 * np.sin(U * 0.72 + 0.40)
 
-    # Ties are kept only a little longer than the gauge, and the rails are
-    # both thicker and higher than the ties. Get that balance wrong and the
-    # sleepers read as a picket fence with two wires strung along it.
+    # One continuous heightfield rises away from the valley floor. Long,
+    # asymmetric waves shift both the slope position and its height so the
+    # land reads as natural hills rather than stacked contour terraces.
+    def valley_slopes(U, V):
+        center = valley_center(U)
+        d = np.abs(V - center)
+        side = np.sign(V - center)
+        valley_edge = (
+            0.255
+            + 0.045 * np.sin(U * 0.52 + side * 0.90)
+            + 0.020 * np.sin(U * 1.31 - side * 0.35)
+        )
+        rise = _smoothstep((d - valley_edge) / 0.61)
+        crown = (
+            0.78
+            + 0.17 * np.sin(U * 0.43 + side * 1.15)
+            + 0.09 * np.sin(U * 0.97 - side * 0.55)
+            + 0.04 * np.sin(U * 1.67 + side * 0.30)
+        )
+        return (cfg.LAYER_MID * 1.32 * rise ** 0.82
+                * np.clip(crown, 0.52, 1.04))
+
+    c.add((-hu, hu, -hv, hv), valley_slopes)
+
+    # Constant dimensions are essential in an orthographic view: the two
+    # rails retain one gauge throughout the S, and every sleeper retains the
+    # same length, width, and spacing regardless of vertical panel position.
     track_curve(
         c, path,
-        gauge=lambda t, u, v: 0.26 + 0.20 * near(v),
-        tie_len=lambda t, u, v: 0.36 + 0.26 * near(v),
-        tie_spacing=lambda t, u, v: 0.19 + 0.10 * near(v),
-        tie_w=lambda t, u, v: 0.055 + 0.030 * near(v),
-        rail_w=lambda t, u, v: 0.058 + 0.028 * near(v),
-        # Ties have to clear the ground plane they are bedded in, not just the
-        # relief floor, or only the half above the horizon line shows.
-        tie_h=cfg.LAYER_FG, rail_h=cfg.LAYER_TOP)
-
-    # --- Telegraph line following the track on its uphill side.
-    for u0 in np.arange(-4.05, 4.4, 1.62):
-        v_track = -0.22 + 0.25 * np.sin(u0 * 0.78 + 0.40)
-        v0 = v_track + 0.26
-        telegraph_pole(c, (u0, v0), 0.22 + 0.09 * float(near(v0)),
-                       cfg.LAYER_FG * 0.9)
-
-    # --- Trees: bigger and lower at the front, smaller up the hillsides.
-    front = ((-4.50, -0.46, 0.40), (-2.45, -0.52, 0.34), (0.85, -0.54, 0.42),
-             (3.25, -0.44, 0.31), (4.55, -0.50, 0.37))
-    for u0, v0, sz in front:
-        conifer(c, (u0, v0), sz, cfg.LAYER_FG)
-    back = ((-3.90, 0.24, 0.28), (-1.60, 0.18, 0.23), (1.40, 0.28, 0.25),
-            (2.50, 0.16, 0.21), (4.10, 0.22, 0.24))
-    for u0, v0, sz in back:
-        conifer(c, (u0, v0), sz, cfg.LAYER_MID * 1.3)
+        gauge=0.30,
+        tie_len=0.48,
+        tie_spacing=0.22,
+        tie_w=cfg.MIN_FEATURE,
+        rail_w=cfg.MIN_FEATURE,
+        tie_h=cfg.LAYER_MID * 1.24,
+        rail_h=cfg.LAYER_MID * 1.45)
 
 
 # ---------------------------------------------------------------------------
@@ -458,8 +448,8 @@ def landscape_v(c, hu, hv):
     # The far end of the panel is closed off by a tunnel portal; the track
     # runs up to its mouth and everything else is sized off that.
     portal_base = hu - 0.86
-    arch_cu = portal_base + 0.34
-    mouth_r = 0.150
+    arch_cu = portal_base + 0.30
+    mouth_r = 0.190
 
     # --- Hillsides closing in from both edges as the valley narrows.
     def side_top(U, sgn):
@@ -491,13 +481,14 @@ def landscape_v(c, hu, hv):
     # --- Tunnel portal closing the far end of the valley. The hillside rises
     #     into a solid face, and the mouth is cut back out of it: max
     #     composition alone cannot make a hole, so this one is carved.
-    #     The hill's near face bulges toward the viewer in the middle, so the
-    #     portal reads as cut into the nose of a hill rather than sitting
-    #     behind a ruled line drawn across the panel.
+    #     Its near edge reaches farther toward the viewer at the sides while
+    #     receding around the centered portal. That concave edge agrees with
+    #     the converging track instead of making the tunnel float on a mound.
     def front(V):
-        # Cosine, not a linear taper: a straight taper meets itself at v=0 in
-        # a visible chevron instead of the rounded nose of a hill.
-        return portal_base - 0.06 - 0.34 * np.cos(0.5 * np.pi * V / hv)
+        shoulder = _smoothstep(
+            (np.abs(V) - mouth_r * 0.78) / (hv - mouth_r * 0.78))
+        return (portal_base - 0.035 - 0.50 * shoulder
+                + 0.025 * np.cos(V * 4.2))
 
     c.add((portal_base - 0.52, hu, -hv, hv),
           lambda U, V: cfg.LAYER_MID * 1.15 *
@@ -505,39 +496,38 @@ def landscape_v(c, hu, hv):
 
     def mouth(U, V):
         """Arched opening: a semicircular head on straight jambs."""
-        head = np.hypot(U - arch_cu, V) <= mouth_r
+        head = ((U >= arch_cu) &
+                (np.hypot(U - arch_cu, V) <= mouth_r))
         jambs = ((U >= portal_base) & (U <= arch_cu) & (np.abs(V) <= mouth_r))
         return np.where(head | jambs, 1.0, 0.0)
 
-    c.carve((portal_base - 0.04, arch_cu + mouth_r + 0.04, -0.26, 0.26),
+    c.carve((portal_base - 0.04, arch_cu + mouth_r + 0.04, -0.29, 0.29),
             mouth, 0.0)
     ring_r = mouth_r + 0.055
-    annulus(c, arch_cu, 0.0, ring_r, 0.075, cfg.LAYER_FG * 1.05)
+    _arc(c, arch_cu, 0.0, ring_r, ring_r, -0.5 * np.pi, 0.5 * np.pi,
+         0.075, cfg.LAYER_FG * 1.05, steps=20)
     for sgn in (+1.0, -1.0):     # jamb stones down each side of the opening
         bar(c, (portal_base - 0.02, sgn * ring_r), (arch_cu, sgn * ring_r),
             0.075, cfg.LAYER_FG * 1.05)
-    # Coping course capping the facade.
-    box(c, arch_cu + ring_r + 0.10, 0.0, 0.13, 0.74, cfg.LAYER_FG,
-        corner=0.035)
 
     # --- Trees down both hillsides, shrinking with distance. They grow along
     #     +u, which is up the hanging frame, not out of the hillside.
-    for u0, sgn in ((-3.40, -1), (-2.70, 1), (-2.00, -1), (-1.30, 1),
-                    (-0.55, -1), (0.20, 1), (0.90, -1), (1.55, 1),
-                    (2.15, -1), (2.70, 1)):
-        t = float(far(u0))
-        sz = 0.52 * (1.0 - t) ** 0.85 + 0.10
-        v0 = float(side_top(np.array([u0]), sgn)[0])
-        conifer(c, (u0, v0 - sgn * 0.06), sz, cfg.LAYER_MID * 1.3,
-                axis=(1.0, 0.0))
-
-    # --- A pole line marching up the valley beside the track.
-    for u0 in (-3.35, -2.30, -1.35, -0.50, 0.25, 0.95):
-        t = float(far(u0))
-        v_track = 0.19 * (1.0 - t) * np.cos(3.4 * t)
-        sz = 0.40 * (1.0 - t) + 0.09
-        telegraph_pole(c, (u0, v_track - 0.24 * (1.0 - t) - 0.16), sz,
-                       cfg.LAYER_FG * 0.95, axis=(1.0, 0.0))
+    # for u0, sgn in ((-3.40, -1), (-2.70, 1), (-2.00, -1), (-1.30, 1),
+    #                 (-0.55, -1), (0.20, 1), (0.90, -1), (1.55, 1),
+    #                 (2.15, -1), (2.70, 1)):
+    #     t = float(far(u0))
+    #     sz = 0.52 * (1.0 - t) ** 0.85 + 0.10
+    #     v0 = float(side_top(np.array([u0]), sgn)[0])
+    #     conifer(c, (u0, v0 - sgn * 0.06), sz, cfg.LAYER_MID * 1.3,
+    #             axis=(1.0, 0.0))
+    #
+    # # --- A pole line marching up the valley beside the track.
+    # for u0 in (-3.35, -2.30, -1.35, -0.50, 0.25, 0.95):
+    #     t = float(far(u0))
+    #     v_track = 0.19 * (1.0 - t) * np.cos(3.4 * t)
+    #     sz = 0.40 * (1.0 - t) + 0.09
+    #     telegraph_pole(c, (u0, v_track - 0.24 * (1.0 - t) - 0.16), sz,
+    #                    cfg.LAYER_FG * 0.95, axis=(1.0, 0.0))
 
 
 # ---------------------------------------------------------------------------
